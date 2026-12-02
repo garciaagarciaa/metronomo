@@ -1,14 +1,19 @@
 // El "service worker": un ayudante que vive en el navegador y guarda una copia de la app para que abra sin internet.
 //
-// Cómo trabaja ("guardar y renovar"):
-//   • Al instalarse, descarga y guarda TODOS los archivos de la app.
-//   • Cada vez que la app pide un archivo, se le da la copia guardada al instante (así abre rápido y sin internet)
-//     y, si hay internet, se descarga la versión nueva en segundo plano para la próxima vez.
-//   • Cuando se publica una versión nueva, la app la usa a partir de la siguiente vez que se abre.
+// Cómo trabaja ("versiones completas"):
+//   • Cada publicación de la app tiene un número de VERSIÓN único (lo calcula herramientas/actualizar_sw.py a partir del
+//     contenido de todos los archivos: si cambia cualquier archivo, cambia la versión).
+//   • Cuando el navegador ve una versión nueva de este archivo, descarga TODOS los archivos de golpe, directo de internet
+//     (sin copias intermedias). Si alguno falla, no se instala nada y la app sigue con la versión anterior: así nunca
+//     queda una mezcla de archivos viejos y nuevos (que rompería la app).
+//   • La app siempre se sirve completa desde la copia de SU versión (rápido y sin internet). Cuando la versión nueva se
+//     termina de guardar, se usa a partir de la siguiente vez que se abre la app, y la copia vieja se borra.
 //
-// La lista de archivos la escribe herramientas/actualizar_sw.py (hay que correrlo cuando se agregan o quitan archivos).
+// El número de versión y la lista de archivos los escribe herramientas/actualizar_sw.py (publicar.py lo corre solo).
 
-const VERSION = 'v1';
+// <VERSION>
+const VERSION = 'f752f6c6c9';
+// </VERSION>
 const CACHE = `metronomo-${VERSION}`;
 
 // <ARCHIVOS>
@@ -61,7 +66,12 @@ const ARCHIVOS = [
 // </ARCHIVOS>
 
 self.addEventListener('install', (evento) => {
-  evento.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(ARCHIVOS)).then(() => self.skipWaiting()));
+  evento.waitUntil(
+    caches.open(CACHE)
+      // `cache: 'reload'` salta la memoria del navegador: se bajan los archivos de esta versión, no copias viejas.
+      .then((cache) => Promise.all(ARCHIVOS.map((archivo) => cache.add(new Request(archivo, { cache: 'reload' })))))
+      .then(() => self.skipWaiting()),
+  );
 });
 
 self.addEventListener('activate', (evento) => {
@@ -73,26 +83,13 @@ self.addEventListener('activate', (evento) => {
   );
 });
 
-async function guardarYRenovar(peticion) {
-  const cache = await caches.open(CACHE);
-  const copia = await cache.match(peticion, { ignoreSearch: true });
-  const red = fetch(peticion).then((respuesta) => {
-    if (respuesta.ok) cache.put(peticion, respuesta.clone());
-    return respuesta;
-  }).catch(() => null);
-  return copia || (await red) || Response.error();
-}
-
 self.addEventListener('fetch', (evento) => {
   const peticion = evento.request;
   const url = new URL(peticion.url);
   if (peticion.method !== 'GET' || url.origin !== self.location.origin) return;
   // Las pruebas y herramientas del proyecto siempre se piden frescas.
   if (url.pathname.includes('/pruebas/') || url.pathname.includes('/herramientas/')) return;
-  // Un "recargar a la fuerza" va directo a internet (y deja la copia al día).
-  if (peticion.cache === 'reload' || peticion.cache === 'no-cache') {
-    evento.respondWith(fetch(peticion).then(async (r) => { if (r.ok) (await caches.open(CACHE)).put(peticion, r.clone()); return r; }));
-    return;
-  }
-  evento.respondWith(guardarYRenovar(peticion));
+  evento.respondWith(
+    caches.open(CACHE).then((cache) => cache.match(peticion, { ignoreSearch: true })).then((copia) => copia || fetch(peticion)),
+  );
 });
