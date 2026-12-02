@@ -47,11 +47,12 @@ export function iniciarDetector(app) {
     if (captura) { captura.cerrar(); captura = null; }
   }
 
-  function error(tipo) {
+  function error(tipo, detalle = '') {
     limpiar();
     const [titulo, texto] = MENSAJES_ERROR[tipo] ?? MENSAJES_ERROR.otro;
     $('#det-error-titulo').textContent = titulo;
     $('#det-error-texto').textContent = texto;
+    $('#det-error-detalle').textContent = detalle;     // nombre técnico del fallo, para poder diagnosticarlo
     mostrar('error');
     $('#det-reintentar').focus();
   }
@@ -69,7 +70,7 @@ export function iniciarDetector(app) {
     try {
       nueva = await fuente.abrirMic();
     } catch (e) {
-      if (mia === generacion) error(e && e.tipo ? e.tipo : 'otro');
+      if (mia === generacion) error(e && e.tipo ? e.tipo : 'otro', e && e.message ? e.message : String(e));
       return;
     }
     if (mia !== generacion) { nueva.cerrar(); return; }    // mientras se pedía el permiso, el usuario salió o reintentó

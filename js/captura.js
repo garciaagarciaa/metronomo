@@ -4,6 +4,8 @@
 // Por qué se apagan el filtro de ruido, el control de volumen y la cancelación de eco: el navegador los activa por
 // defecto para llamadas de voz, y justamente borran o aplastan los golpes de la música que queremos medir.
 
+import { modoGrabacion } from './sistema.js';
+
 export class ErrorMicrofono extends Error {
   // tipo: 'inseguro' | 'permiso' | 'sin-microfono' | 'ocupado' | 'otro'
   constructor(tipo, mensaje) {
@@ -25,6 +27,7 @@ export async function abrirMicrofono() {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     throw new ErrorMicrofono('inseguro', 'El navegador no permite usar el micrófono en esta página.');
   }
+  modoGrabacion(true);      // antes que nada: en iPhone, el modo de solo reproducir no deja abrir el micrófono
   // El contexto de audio se crea de inmediato (aún dentro del toque del usuario), porque en iPhone si no, queda dormido.
   const Contexto = window.AudioContext || window.webkitAudioContext;
   const ctx = new Contexto();
@@ -37,7 +40,8 @@ export async function abrirMicrofono() {
     });
   } catch (error) {
     ctx.close();
-    throw new ErrorMicrofono(clasificar(error), String(error && error.message));
+    modoGrabacion(false);
+    throw new ErrorMicrofono(clasificar(error), `${error && error.name}: ${error && error.message}`);
   }
 
   const trozos = [];
@@ -51,7 +55,15 @@ export async function abrirMicrofono() {
     nivel = Math.max(pico, nivel * 0.9);
   };
 
-  const fuente = ctx.createMediaStreamSource(flujo);
+  let fuente;
+  try {
+    fuente = ctx.createMediaStreamSource(flujo);
+  } catch (error) {
+    flujo.getTracks().forEach((pista) => pista.stop());
+    ctx.close();
+    modoGrabacion(false);
+    throw new ErrorMicrofono('otro', `${error && error.name}: ${error && error.message}`);
+  }
   const silencio = ctx.createGain();      // el micrófono se escucha por dentro pero no sale por las bocinas (eso haría eco)
   silencio.gain.value = 0;
   silencio.connect(ctx.destination);
@@ -85,6 +97,7 @@ export async function abrirMicrofono() {
       flujo.getTracks().forEach((pista) => pista.stop());     // apaga el micrófono (se va el indicador del navegador)
       try { fuente.disconnect(); nodo.disconnect(); silencio.disconnect(); } catch { /* ya desconectado */ }
       ctx.close();
+      modoGrabacion(false);
     },
   };
 }

@@ -26,10 +26,26 @@ document.addEventListener('visibilitychange', () => {
 
 // En iPhone el interruptor de silencio apaga el audio de las páginas web, salvo que declaren que son "reproducción".
 // `navigator.audioSession` (iOS 16.4 o más reciente) permite declararlo.
+let ignorar = false;       // el ajuste "sonar aunque esté en silencio"
+let grabando = false;      // el micrófono está abierto
+
+// El modo de audio que toca ahora. Los modos para reproducir ('ambient', 'playback') no dejan usar el micrófono,
+// así que mientras se graba se pide 'play-and-record'.
+function aplicarModoAudio() {
+  if (!navigator.audioSession) return;
+  const tipo = grabando ? 'play-and-record' : ignorar ? 'playback' : 'ambient';
+  try { navigator.audioSession.type = tipo; } catch { /* no disponible */ }
+}
+
 export function sonarEnSilencio(si) {
-  if (navigator.audioSession) {
-    try { navigator.audioSession.type = si ? 'playback' : 'ambient'; } catch { /* no disponible */ }
-  }
+  ignorar = si;
+  aplicarModoAudio();
+}
+
+// Llamar con `true` ANTES de pedir el micrófono y con `false` al cerrarlo.
+export function modoGrabacion(si) {
+  grabando = si;
+  aplicarModoAudio();
 }
 
 // Para pruebas.
