@@ -126,11 +126,54 @@ export class Motor {
       const Contexto = window.AudioContext || window.webkitAudioContext;
       this.ctx = new Contexto({ latencyHint: 'interactive' });
       this._crearMaestro();
+      this._vigilar(this.ctx);
     }
     if (this.ctx.state !== 'running') {
       // Si el navegador no responde, no se espera para siempre.
       await Promise.race([this.ctx.resume(), new Promise((r) => setTimeout(r, 1000))]);
     }
+  }
+
+  // iOS puede interrumpir el audio (otra app que reproduce, una llamada, bloquear el teléfono). Si pasa mientras
+  // suena el metrónomo, se intenta reanudar; `alEstadoAudio(true|false)` avisa a la pantalla si hay sonido o no.
+  _vigilar(ctx) {
+    ctx.addEventListener?.('statechange', () => {
+      if (ctx !== this.ctx || !this.sonando) return;
+      if (ctx.state === 'running') this._avisarAudio(true); else this.recuperar();
+    });
+  }
+
+  _avisarAudio(ok) {
+    if (this.audioOk === ok) return;
+    this.audioOk = ok;
+    if (this.alEstadoAudio) this.alEstadoAudio(ok);
+  }
+
+  // Intenta que vuelva el sonido: primero reanudar el mismo audio; si iOS no lo permite, crear uno nuevo y seguir
+  // la cuenta donde iba. Se llama al detectar la interrupción, al volver a la app y al tocar la pantalla.
+  async recuperar() {
+    if (!this.sonando || !this.ctx || this.recuperando) return;
+    if (this.ctx.state === 'running') { this._avisarAudio(true); return; }
+    this.recuperando = true;
+    try {
+      await Promise.race([this.ctx.resume().catch(() => {}), new Promise((r) => setTimeout(r, 800))]);
+      if (this.ctx.state !== 'running' && this.sonando) {
+        const vieja = this.ctx;
+        const Contexto = window.AudioContext || window.webkitAudioContext;
+        this.ctx = new Contexto({ latencyHint: 'interactive' });
+        this._crearMaestro();
+        this._vigilar(this.ctx);
+        vieja.close?.().catch(() => {});
+        await Promise.race([this.ctx.resume().catch(() => {}), new Promise((r) => setTimeout(r, 800))]);
+        await this.prepararSonido();
+        this.cola.length = 0;
+        this.ultimo = null;
+        this.inicioTiempo = this.ctx.currentTime + 0.08;     // la cuenta (this.tiempo) sigue donde iba
+      }
+    } finally {
+      this.recuperando = false;
+    }
+    if (this.sonando) this._avisarAudio(this.ctx.state === 'running');
   }
 
   // Si el sonido elegido necesita grabaciones (la voz), se cargan antes de usarlo.
@@ -166,10 +209,14 @@ export class Motor {
     this.inicioTiempo = this.ctx.currentTime + 0.08;
     this._planificar();
     this.latido = crearLatido(REVISAR_MS, () => this._planificar());
+    this.audioOk = null;
+    this._avisarAudio(this.ctx.state === 'running');
   }
 
   detener() {
     this.sonando = false;
+    this.audioOk = null;
+    if (this.alEstadoAudio) this.alEstadoAudio(true);
     if (this.latido) { this.latido.parar(); this.latido = null; }
     this.cola.length = 0;
     this.ultimo = null;

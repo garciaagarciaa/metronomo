@@ -393,3 +393,7 @@ html[data-tema="claro"] body::before {
   content: ""; position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top);
   background: #000; z-index: 100; pointer-events: none;
 }
+
+/* El sistema cortó el audio (por ejemplo otra app): el botón se ve atenuado y parpadea hasta que vuelva el sonido */
+.play.sin-audio { opacity: .55; animation: sin-audio 1s ease-in-out infinite alternate; }
+@keyframes sin-audio { to { opacity: .25; } }

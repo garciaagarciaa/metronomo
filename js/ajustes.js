@@ -28,7 +28,7 @@ export function iniciarAjustes(app) {
   }
 
   function pintar() {
-    const { tema, paleta, pantallaEncendida, sonarEnSilencio } = estado.ajustes();
+    const { tema, paleta, pantallaEncendida, ignorarSilencio } = estado.ajustes();
     $('#lista-temas').replaceChildren(...TEMAS.map((t) => {
       const seleccionado = t.id === tema;
       const fila = crear('button', 'fila-tema');
@@ -54,7 +54,7 @@ export function iniciarAjustes(app) {
     }));
 
     $('#chk-pantalla').checked = pantallaEncendida;
-    $('#chk-silencio').checked = sonarEnSilencio;
+    $('#chk-silencio').checked = ignorarSilencio;
   }
 
   function elegirTema(tema) {
@@ -71,7 +71,7 @@ export function iniciarAjustes(app) {
   }
 
   $('#chk-pantalla').addEventListener('change', (e) => { estado.cambiarAjustes({ pantallaEncendida: e.target.checked }); app.alCambiar(); });
-  $('#chk-silencio').addEventListener('change', (e) => { estado.cambiarAjustes({ sonarEnSilencio: e.target.checked }); app.alCambiar(); });
+  $('#chk-silencio').addEventListener('change', (e) => { estado.cambiarAjustes({ ignorarSilencio: e.target.checked }); app.alCambiar(); });
 
   $('#btn-ajustes').addEventListener('click', (e) => {
     abrirPantalla('pantalla-ajustes', e.currentTarget);

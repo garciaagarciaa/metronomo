@@ -28,7 +28,7 @@ document.addEventListener('visibilitychange', () => {
 // `navigator.audioSession` (iOS 16.4 o más reciente) permite declararlo.
 export function sonarEnSilencio(si) {
   if (navigator.audioSession) {
-    try { navigator.audioSession.type = si ? 'playback' : 'auto'; } catch { /* no disponible */ }
+    try { navigator.audioSession.type = si ? 'playback' : 'ambient'; } catch { /* no disponible */ }
   }
 }
 

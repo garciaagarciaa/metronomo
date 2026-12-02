@@ -44,14 +44,15 @@ const copiarParams = completarParams;
 // Ajustes de toda la app (no cambian de una sesión a otra).
 export const TEMAS_VALIDOS = ['tactil', 'oscuro', 'claro', 'retro', 'neon'];
 export const PALETAS_VALIDAS = ['salvia', 'grafito', 'arena', 'lavanda', 'oceano'];
-const AJUSTES_INICIALES = { tema: 'oscuro', paleta: 'salvia', pantallaEncendida: true, sonarEnSilencio: true, mostrarTiempo: true };
+const AJUSTES_INICIALES = { tema: 'oscuro', paleta: 'salvia', pantallaEncendida: true, ignorarSilencio: false, mostrarTiempo: true };
 
 function completarAjustes(a = {}) {
   const r = { ...AJUSTES_INICIALES, ...a };
   if (!TEMAS_VALIDOS.includes(r.tema)) r.tema = AJUSTES_INICIALES.tema;
   if (!PALETAS_VALIDAS.includes(r.paleta)) r.paleta = AJUSTES_INICIALES.paleta;
   r.pantallaEncendida = r.pantallaEncendida !== false;
-  r.sonarEnSilencio = r.sonarEnSilencio !== false;
+  r.ignorarSilencio = r.ignorarSilencio === true;
+  delete r.sonarEnSilencio;      // ajuste de versiones anteriores (activado por defecto): ya no se usa
   r.mostrarTiempo = r.mostrarTiempo !== false;
   return r;
 }

@@ -269,7 +269,7 @@ function pintarPlay() {
 function aplicarSistema() {
   const a = estado.ajustes();
   mantenerPantalla(motor.sonando && a.pantallaEncendida);
-  sonarEnSilencio(a.sonarEnSilencio);
+  sonarEnSilencio(a.ignorarSilencio);
 }
 async function alternar() {
   try {
@@ -289,6 +289,9 @@ async function alternar() {
   pintarPlay();
 }
 play.addEventListener('click', alternar);
+// Aviso en el botón Play si el sistema cortó el sonido; cualquier toque en la pantalla intenta reanudarlo.
+motor.alEstadoAudio = (ok) => play.classList.toggle('sin-audio', !ok);
+document.addEventListener('pointerdown', () => { if (motor.sonando) motor.recuperar(); }, { capture: true });
 
 // ---------- Teclado (en la Mac) ----------
 // Espacio = play/stop · flechas = ±1 BPM (con Shift, ±10)
@@ -484,6 +487,7 @@ function pararConteo() {
 window.addEventListener('pagehide', registrarPractica);
 motor.enSegundoPlano = document.hidden;
 document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) motor.recuperar();    // al volver a la app, si iOS cortó el audio, se reanuda
   motor.enSegundoPlano = document.hidden;     // escondida: el motor programa más lejos, para que el tempo no se arrastre
   if (document.hidden) registrarPractica();
 });

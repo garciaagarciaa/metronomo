@@ -12,7 +12,7 @@
 // El número de versión y la lista de archivos los escribe herramientas/actualizar_sw.py (publicar.py lo corre solo).
 
 // <VERSION>
-const VERSION = 'f752f6c6c9';
+const VERSION = '8a11560d23';
 // </VERSION>
 const CACHE = `metronomo-${VERSION}`;
 
