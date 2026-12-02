@@ -89,3 +89,18 @@ export function calcularAumento({ de, meta, sube, cada, unidad }, { num, den }) 
   }
   return { pasos, unidades: pasos * cada, segundos };
 }
+
+// Lo que se escribe en los ajustes del aumento gradual → un valor válido, o null si no es un número.
+//   Desde y Meta: 30–300, hasta 3 decimales · Subir: 0.1–50, hasta 3 decimales · Cada: número entero
+//   (1–64 compases, o 5–600 segundos). Acepta punto o coma.
+export function limitesAumento(clave, unidad) {
+  if (clave === 'sube') return [0.1, 50];
+  if (clave === 'cada') return unidad === 'compases' ? [1, 64] : [5, 600];
+  return [30, 300];                                   // de · meta
+}
+export function leerAjusteAumento(clave, texto, unidad) {
+  const n = parseFloat(String(texto).trim().replace(',', '.'));
+  if (!Number.isFinite(n)) return null;
+  const [min, max] = limitesAumento(clave, unidad);
+  return limitar(clave === 'cada' ? Math.round(n) : redondear(n, 3), min, max);
+}

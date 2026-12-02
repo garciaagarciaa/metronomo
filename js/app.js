@@ -482,7 +482,11 @@ function pararConteo() {
   clearInterval(relojConteo);
 }
 window.addEventListener('pagehide', registrarPractica);
-document.addEventListener('visibilitychange', () => { if (document.hidden) registrarPractica(); });
+motor.enSegundoPlano = document.hidden;
+document.addEventListener('visibilitychange', () => {
+  motor.enSegundoPlano = document.hidden;     // escondida: el motor programa más lejos, para que el tempo no se arrastre
+  if (document.hidden) registrarPractica();
+});
 
 // ---------- Cambiar de sesión ----------
 // El metrónomo toma los parámetros de la sesión elegida. Si estaba sonando, sigue sonando con los nuevos.
@@ -553,7 +557,7 @@ let tiempo = null;     // la pantalla "Tiempo" (se crea al arrancar, más abajo)
 let textoMini = undefined;
 function pintarBotonTiempo() {
   let texto = null;
-  if (carrera.enCurso) {
+  if (carrera.enCurso && estado.ajustes().mostrarTiempo) {      // con el ajuste apagado, el botón siempre muestra su ícono
     const t = estado.params().tiempo;
     texto = formatoReloj(t.modo === 'regresiva' ? Math.ceil(carrera.restante) : carrera.transcurrido);
   }
@@ -599,6 +603,7 @@ tiempo = iniciarTiempo({
   cambiarTiempo,
   cambiarAumento,
   alCambiarDesde: () => { if (!carrera.enCurso) aplicarDesde(); },   // con la tanda en cero, cambiar "Desde" mueve el tempo ya
+  alCambiarMostrar: tick,                                           // repinta el botón del reloj al instante
 });
 setInterval(tick, 200);
 const detector = iniciarDetector({

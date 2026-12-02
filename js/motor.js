@@ -2,15 +2,24 @@
 //
 // Por qué es preciso: los temporizadores normales de JavaScript (setTimeout) se atrasan cuando el
 // navegador está ocupado. El reloj de audio (`ctx.currentTime`) no. Así que el truco es:
-//   1. Cada 25 ms un temporizador "se asoma" al futuro cercano (120 ms).
+//   1. Cada 25 ms un "latido" se asoma al futuro cercano (120 ms).
 //   2. Todo clic que caiga ahí se programa en el reloj de audio, con su instante exacto.
-//   3. Aunque el temporizador llegue tarde, el clic ya está programado y suena a tiempo.
+//   3. Aunque el latido llegue tarde, el clic ya está programado y suena a tiempo.
+//
+// Cuando la app se esconde (cambiar de app, bloquear el teléfono) el navegador frena los temporizadores de la página
+// hasta ~1 vez por segundo. Dos defensas:
+//   • El latido vive en un "worker" (un proceso aparte), que el navegador no frena igual.
+//   • Con la app escondida el motor programa ~3 segundos hacia adelante en cada vistazo, así que aunque el latido
+//     llegara solo cada segundo, los clics ya estarían puestos en su lugar exacto.
+// Si aun así se atrasara, se saltan tiempos ENTEROS (manteniendo el pulso) en vez de reiniciar la cuenta.
 
 import { sonar, cargarVoz } from './sonidos.js';
 import { redondear } from './utilidades.js';
 
-const REVISAR_MS = 25;      // cada cuánto se asoma el temporizador
-const MIRAR_S = 0.12;       // cuánto futuro programa en cada vistazo
+const REVISAR_MS = 25;      // cada cuánto late el latido
+const MIRAR_S = 0.12;       // cuánto futuro programa en cada vistazo, con la app a la vista
+const MIRAR_LEJOS_S = 3;    // y con la app escondida
+const TOLERANCIA_S = 0.03;  // un tiempo que ya empezó hace más que esto se salta en vez de sonar tarde
 const DESTELLO_S = 0.09;    // cuánto dura encendido el bloque de cada tiempo
 
 // Cómo se divide cada tiempo. `o` es en qué parte del tiempo cae el golpe (0 = al inicio, 0.5 = a la mitad).
@@ -27,6 +36,20 @@ export const PATRONES = {
   swing: [golpe(0, 'acento'), golpe(2 / 3)],
   contratiempo: [golpe(1 / 2, 'acento')],
 };
+
+// El latido: llama a `alLatir` cada `ms` milisegundos desde un worker. Si el navegador no deja crear workers,
+// se usa un temporizador normal (funciona igual, solo que con la app escondida se frena más).
+function crearLatido(ms, alLatir) {
+  try {
+    const url = URL.createObjectURL(new Blob([`setInterval(() => postMessage(0), ${ms});`], { type: 'text/javascript' }));
+    const trabajador = new Worker(url);
+    trabajador.onmessage = alLatir;
+    return { parar() { trabajador.terminate(); URL.revokeObjectURL(url); } };
+  } catch {
+    const id = setInterval(alLatir, ms);
+    return { parar() { clearInterval(id); } };
+  }
+}
 
 export class Motor {
   constructor() {
@@ -47,6 +70,7 @@ export class Motor {
     this.restanteCuenta = null;
     this.compasFinal = false;        // ¿el compás que está sonando es uno de esos dos?
 
+    this.enSegundoPlano = false;     // la app está escondida: se programa más lejos (lo pone la app)
     this.ctx = null;
     this.maestro = null;
     this.sonando = false;
@@ -141,12 +165,12 @@ export class Motor {
     this.cola.length = 0;
     this.inicioTiempo = this.ctx.currentTime + 0.08;
     this._planificar();
-    this.reloj = setInterval(() => this._planificar(), REVISAR_MS);
+    this.latido = crearLatido(REVISAR_MS, () => this._planificar());
   }
 
   detener() {
     this.sonando = false;
-    clearInterval(this.reloj);
+    if (this.latido) { this.latido.parar(); this.latido = null; }
     this.cola.length = 0;
     this.ultimo = null;
     // Lo ya programado (hasta un tiempo entero hacia adelante) seguiría sonando. Para cortarlo de golpe
@@ -162,13 +186,27 @@ export class Motor {
     else return this.iniciar();
   }
 
-  // Programa todos los tiempos que empiecen dentro de los próximos 120 ms.
+  // Avanza un tiempo sin tocarlo: se usa para saltar los que ya pasaron. Lleva la cuenta igual que si hubiera sonado
+  // (qué tiempo del compás sigue, el aumento gradual), para que al retomar el pulso y el tempo sean los correctos.
+  _saltarTiempo(dur) {
+    this.inicioTiempo += dur;
+    this.tiempo = (this.tiempo + 1) % this.acentos.length;
+    const finDeCompas = this.tiempo === 0;
+    this._contarAumento(dur, finDeCompas);
+    if (finDeCompas && this.alFinalDeCompas) this.alFinalDeCompas();
+  }
+
+  // Programa todos los tiempos que empiecen dentro de los próximos 120 ms (o ~3 s con la app escondida).
   _planificar() {
     const ctx = this.ctx;
     if (!ctx) return;
-    const horizonte = ctx.currentTime + MIRAR_S;
-    // Si la pestaña estuvo dormida y el reloj quedó muy atrás, se retoma desde ahora (sin ráfaga de clics viejos).
-    if (this.inicioTiempo < ctx.currentTime - 0.2) this.inicioTiempo = ctx.currentTime + 0.05;
+    const ahora = ctx.currentTime;
+    const horizonte = ahora + (this.enSegundoPlano ? MIRAR_LEJOS_S : MIRAR_S);
+
+    // Si el latido se atrasó (la app estuvo dormida) y ya pasaron tiempos enteros, se SALTAN en vez de reiniciar desde "ahora":
+    // así el pulso se conserva y el tempo sigue siendo el mismo. (Antes se reiniciaba, y con el latido frenado a 1 por segundo
+    // sonaba un clic por segundo: a 120 BPM se oía a 60.)
+    while (this.inicioTiempo < ahora - TOLERANCIA_S) this._saltarTiempo(this.duracionTiempo());
 
     while (this.inicioTiempo < horizonte) {
       const dur = this.duracionTiempo();
@@ -189,11 +227,7 @@ export class Motor {
         }
       }
 
-      this.inicioTiempo += dur;
-      this.tiempo = (this.tiempo + 1) % this.acentos.length;
-      const finDeCompas = this.tiempo === 0;
-      this._contarAumento(dur, finDeCompas);
-      if (finDeCompas && this.alFinalDeCompas) this.alFinalDeCompas();
+      this._saltarTiempo(dur);       // ya sonó este tiempo: se pasa al siguiente (misma cuenta que al saltar)
     }
     if (this.cola.length > 64) this.cola.splice(0, this.cola.length - 64);  // por si la pantalla no se está redibujando
   }

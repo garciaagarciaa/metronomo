@@ -315,7 +315,14 @@ input, textarea { font: inherit; color: inherit; -webkit-user-select: text; user
 .tarjeta-aumento.apagado .campos-aumento, .tarjeta-aumento.apagado .fila-unidad, .tarjeta-aumento.apagado .resumen-aumento { opacity: 0.5; }
 .ajuste { border-radius: 14px; padding: 8px 8px 8px 10px; display: flex; align-items: center; justify-content: space-between; gap: 4px; box-shadow: var(--inset); }
 .ajuste-texto { display: flex; flex-direction: column; min-width: 0; }
-.ajuste-valor { font-size: 14px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ajuste-texto { flex: 1; }
+.ajuste-valor { font-size: 14px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; text-align: left; cursor: text; }
+.ajuste-campo {
+  width: 100%; min-width: 0; height: 22px; margin-top: 1px; padding: 0 6px; border: 0; outline: none; border-radius: 7px;
+  font: inherit; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums;
+  background: var(--surf); color: var(--text); box-shadow: inset 0 0 0 2px var(--acc);
+  -webkit-user-select: text; user-select: text;
+}
 .ajuste-botones { display: flex; gap: 4px; }
 .mini { width: 28px; height: 28px; border-radius: 10px; font-size: 16px; background: var(--surf); box-shadow: var(--raised); touch-action: manipulation; }
 .fila-unidad { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--muted); }

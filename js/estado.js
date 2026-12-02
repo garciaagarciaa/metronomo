@@ -16,7 +16,7 @@ const PARAMS_INICIALES = {
   sonido: 'madera',
   volumen: 0.8,
   // Reloj: cuenta regresiva (de `duracion` segundos) o cronómetro; `detener` = parar el metrónomo al llegar a 0.
-  tiempo: { modo: 'regresiva', duracion: 600, detener: true },
+  tiempo: { modo: 'crono', duracion: 600, detener: true },
   // Aumento gradual: sube `sube` BPM cada `cada` compases (o segundos) desde `de` hasta `meta`.
   aumento: { activo: false, de: 100, meta: 120, sube: 2, cada: 8, unidad: 'compases' },
 };
@@ -28,14 +28,14 @@ function completarParams(p = {}) {
   const a = { ...PARAMS_INICIALES.aumento, ...p.aumento };
   const entre = (v, min, max, valorInicial) => (Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : valorInicial);
   const ini = PARAMS_INICIALES;
-  t.modo = t.modo === 'crono' ? 'crono' : 'regresiva';
+  t.modo = t.modo === 'regresiva' ? 'regresiva' : 'crono';
   t.duracion = entre(Number(t.duracion), 5, 36000, ini.tiempo.duracion);
   t.detener = t.detener !== false;
   a.activo = a.activo === true;
   a.unidad = a.unidad === 'segundos' ? 'segundos' : 'compases';
   a.de = entre(Number(a.de), 30, 300, ini.aumento.de);
   a.meta = entre(Number(a.meta), 30, 300, ini.aumento.meta);
-  a.sube = entre(Number(a.sube), 1, 100, ini.aumento.sube);
+  a.sube = entre(Number(a.sube), 0.1, 100, ini.aumento.sube);
   a.cada = entre(Number(a.cada), 1, 999, ini.aumento.cada);
   return { ...PARAMS_INICIALES, ...p, acentos: [...(p.acentos ?? PARAMS_INICIALES.acentos)], tiempo: t, aumento: a };
 }
@@ -44,7 +44,7 @@ const copiarParams = completarParams;
 // Ajustes de toda la app (no cambian de una sesión a otra).
 export const TEMAS_VALIDOS = ['tactil', 'oscuro', 'claro', 'retro', 'neon'];
 export const PALETAS_VALIDAS = ['salvia', 'grafito', 'arena', 'lavanda', 'oceano'];
-const AJUSTES_INICIALES = { tema: 'oscuro', paleta: 'salvia', pantallaEncendida: true, sonarEnSilencio: true };
+const AJUSTES_INICIALES = { tema: 'oscuro', paleta: 'salvia', pantallaEncendida: true, sonarEnSilencio: true, mostrarTiempo: true };
 
 function completarAjustes(a = {}) {
   const r = { ...AJUSTES_INICIALES, ...a };
@@ -52,6 +52,7 @@ function completarAjustes(a = {}) {
   if (!PALETAS_VALIDAS.includes(r.paleta)) r.paleta = AJUSTES_INICIALES.paleta;
   r.pantallaEncendida = r.pantallaEncendida !== false;
   r.sonarEnSilencio = r.sonarEnSilencio !== false;
+  r.mostrarTiempo = r.mostrarTiempo !== false;
   return r;
 }
 
