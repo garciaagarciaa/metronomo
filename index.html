@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="es" data-tema="oscuro">
+<head>
+  <meta charset="utf-8">
+  <!-- viewport-fit=cover: aprovecha toda la pantalla del iPhone, incluida la zona de la "ceja" -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#2a2b2e">
+  <title>Metrónomo</title>
+  <!-- Para instalarla como app (Agregar a pantalla de inicio): nombre, ícono y pantalla completa -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="32x32" href="iconos/icono-32.png">
+  <link rel="apple-touch-icon" href="iconos/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Metrónomo">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <!-- El estilo elegido se pone ANTES de dibujar la pantalla, para que no se vea un destello del estilo de inicio -->
+  <script>
+    try {
+      var a = JSON.parse(localStorage.getItem('metronomo.v1')).ajustes;
+      if (a && a.tema) { document.documentElement.dataset.tema = a.tema; document.documentElement.dataset.paleta = a.paleta || 'salvia'; }
+    } catch (e) { /* sin datos guardados: se queda el estilo de inicio */ }
+  </script>
+  <link rel="stylesheet" href="css/temas.css">
+  <link rel="stylesheet" href="css/base.css">
+</head>
+<body>
+  <main class="app">
+
+    <!-- Barra superior -->
+    <header class="barra">
+      <button class="cuadrado" id="btn-biblioteca" aria-label="Biblioteca de sesiones">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h4v16H4z"></path><path d="M10 4h4v16h-4z"></path><path d="M16.5 4.6l3.8 1-3.9 14.8-3.8-1z"></path></svg>
+      </button>
+      <button class="pildora" id="btn-sesion" aria-label="Sesión activa. Abrir la biblioteca">
+        <span class="estado"></span>
+        <span id="sesion-nombre">Sesión global</span>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>
+      </button>
+      <button class="cuadrado" id="btn-tiempo" aria-label="Tiempo y aumento gradual">
+        <svg class="ico-reloj" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13.5" r="7.5"></circle><path d="M12 13.5V9.5"></path><path d="M9.5 2.5h5"></path><path d="M12 2.5v3.5"></path></svg>
+        <span class="tiempo-mini" id="tiempo-mini" hidden></span>
+      </button>
+    </header>
+
+    <!-- Un bloque por tiempo del compás. Tócalo para cambiar: fuerte → suave → silencio -->
+    <section class="acentos">
+      <div class="bloques" id="bloques"></div>
+      <p class="pista">Toca un bloque: fuerte · suave · silencio</p>
+    </section>
+
+    <!-- Tempo: toca el número para escribirlo con el teclado -->
+    <section class="tempo">
+      <span class="tempo-nombre" id="tempo-nombre">Moderato</span>
+      <button class="bpm" id="bpm-boton" aria-label="Tempo. Toca para escribirlo">100</button>
+      <input class="bpm-campo" id="bpm-campo" type="text" inputmode="decimal" maxlength="7" autocomplete="off" hidden aria-label="Escribe el tempo en BPM">
+      <span class="bpm-pie" id="bpm-pie">BPM</span>
+    </section>
+
+    <!-- Perilla -->
+    <section class="perilla-fila">
+      <button class="redondo" id="menos" aria-label="Bajar 1 BPM">−</button>
+      <div class="perilla-caja">
+        <div class="marcas" id="marcas"></div>
+        <div class="perilla" id="perilla" role="slider" tabindex="0" aria-label="Tempo" aria-valuemin="30" aria-valuemax="300" aria-valuenow="100">
+          <span class="giro"><span class="punto"></span></span>
+        </div>
+      </div>
+      <button class="redondo" id="mas" aria-label="Subir 1 BPM">+</button>
+    </section>
+
+    <!-- Accesos rápidos: cada uno abre su hoja -->
+    <section class="rapidos">
+      <div class="rapido">
+        <button id="btn-compas" aria-label="Compás" aria-haspopup="dialog"><span id="compas-valor">4/4</span></button>
+        <span>Compás</span>
+      </div>
+      <div class="rapido">
+        <button class="figura" id="btn-figura" aria-label="Figura rítmica" aria-haspopup="dialog"><span id="figura-valor" class="figura-ico"></span></button>
+        <span id="figura-nombre">Negras</span>
+      </div>
+      <div class="rapido">
+        <button id="btn-sonido" aria-label="Sonido" aria-haspopup="dialog">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M3 12h2"></path><path d="M7 8v8"></path><path d="M11 4v16"></path><path d="M15 7v10"></path><path d="M19 10v4"></path></svg>
+        </button>
+        <span id="sonido-nombre">Madera</span>
+      </div>
+      <div class="rapido">
+        <button id="tap" aria-label="Tap tempo">Tap</button>
+        <span>Tap tempo</span>
+      </div>
+    </section>
+
+    <!-- Controles inferiores -->
+    <footer class="inferior">
+      <button class="cuadrado" id="btn-mic" aria-label="Detectar tempo con el micrófono">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5.5 11a6.5 6.5 0 0 0 13 0"></path><path d="M12 17.5V21"></path></svg>
+      </button>
+      <button class="play" id="play" aria-label="Iniciar">
+        <svg class="ico-play" width="32" height="32" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.2-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"></path></svg>
+        <svg class="ico-pausa" width="30" height="30" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.2"></rect><rect x="14" y="5" width="4" height="14" rx="1.2"></rect></svg>
+      </button>
+      <button class="cuadrado" id="btn-ajustes" aria-label="Apariencia y ajustes">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10"></path><path d="M18 7h2"></path><circle cx="16" cy="7" r="2"></circle><path d="M4 17h4"></path><path d="M12 17h8"></path><circle cx="10" cy="17" r="2"></circle></svg>
+      </button>
+    </footer>
+
+  </main>
+
+  <!-- Pantalla: biblioteca de sesiones -->
+  <section class="pantalla" id="pantalla-biblioteca" hidden aria-labelledby="t-biblioteca">
+    <div class="marco">
+      <header class="barra">
+        <button class="cuadrado" data-volver aria-label="Volver al metrónomo">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg>
+        </button>
+        <h1 id="t-biblioteca">Biblioteca</h1>
+        <button class="cuadrado acento" id="btn-nueva" aria-label="Nueva sesión">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg>
+        </button>
+      </header>
+      <label class="buscar">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+        <span class="solo-lectores">Buscar sesión</span>
+        <input type="search" id="buscar" placeholder="Buscar sesión" autocomplete="off">
+      </label>
+      <div class="cuerpo">
+        <button class="tarjeta-global" id="tarjeta-global" aria-current="true">
+          <span class="tarjeta-linea">
+            <span class="tarjeta-titulo"><span class="estado"></span>Sesión global</span>
+            <span class="etiqueta-activa" id="global-activa">ACTIVA</span>
+          </span>
+          <span class="tarjeta-desc">Se abre siempre al iniciar la app. Guarda lo último que usaste.</span>
+          <span class="tarjeta-resumen" id="global-resumen"></span>
+        </button>
+        <span class="subtitulo">MIS SESIONES DE PRÁCTICA</span>
+        <div class="lista" id="lista-sesiones"></div>
+        <p class="vacia" id="lista-vacia" hidden></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Pantalla: detalle de una sesión -->
+  <section class="pantalla" id="pantalla-sesion" hidden aria-labelledby="t-sesion">
+    <div class="marco">
+      <header class="barra">
+        <button class="cuadrado" data-volver aria-label="Volver a la biblioteca">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg>
+        </button>
+        <h1 id="t-sesion">Sesión</h1>
+        <span class="relleno" aria-hidden="true"></span>
+      </header>
+      <div class="cuerpo">
+        <label class="campo">
+          <span class="subtitulo">NOMBRE</span>
+          <input type="text" id="campo-nombre" maxlength="60" autocomplete="off">
+        </label>
+        <label class="campo">
+          <span class="subtitulo">DESCRIPCIÓN</span>
+          <textarea id="campo-desc" rows="2" maxlength="200"></textarea>
+        </label>
+        <span class="subtitulo">PARÁMETROS GUARDADOS</span>
+        <div class="params" id="sesion-params"></div>
+        <div class="estadisticas">
+          <div class="dato hundido"><span class="dato-k">Tiempo acumulado</span><span class="dato-grande" id="sesion-acumulado">—</span></div>
+          <div class="dato hundido"><span class="dato-k">Última práctica</span><span class="dato-grande" id="sesion-ultima">—</span></div>
+        </div>
+        <div class="acciones">
+          <button class="principal" id="sesion-abrir">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.2-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"></path></svg>
+            Abrir y practicar
+          </button>
+          <div class="dos">
+            <button class="secundario" id="sesion-duplicar">Duplicar</button>
+            <button class="secundario" id="sesion-eliminar">Eliminar</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Pantalla: tiempo (cuenta regresiva, cronómetro y aumento gradual) -->
+  <section class="pantalla" id="pantalla-tiempo" hidden aria-labelledby="t-tiempo">
+    <div class="marco">
+      <header class="barra">
+        <button class="cuadrado" data-volver aria-label="Volver al metrónomo">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg>
+        </button>
+        <h1 id="t-tiempo">Tiempo</h1>
+        <span class="relleno" aria-hidden="true"></span>
+      </header>
+      <div class="cuerpo">
+        <div class="segmentos" role="tablist" aria-label="Tipo de reloj">
+          <button role="tab" id="modo-regresiva">Cuenta regresiva</button>
+          <button role="tab" id="modo-crono">Cronómetro</button>
+        </div>
+
+        <div class="reloj" id="reloj">
+          <svg class="anillo" width="196" height="196" viewBox="0 0 196 196" aria-hidden="true">
+            <circle class="anillo-fondo" cx="98" cy="98" r="88"></circle>
+            <circle class="anillo-avance" id="anillo-avance" cx="98" cy="98" r="88"></circle>
+          </svg>
+          <button class="reloj-centro" id="reloj-centro" aria-label="Duración. Toca para cambiarla">
+            <span class="reloj-digitos" id="reloj-digitos">10:00</span>
+            <svg class="lapiz" id="reloj-lapiz" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z"></path></svg>
+          </button>
+        </div>
+
+        <div class="dos">
+          <button class="secundario" id="reloj-reiniciar">Reiniciar</button>
+          <button class="principal compacto" id="reloj-iniciar">Iniciar</button>
+        </div>
+        <p class="pista-reloj">El reloj corre mientras suena el metrónomo.</p>
+
+        <label class="interruptor" id="fila-detener">
+          <span>Detener el metrónomo al terminar</span>
+          <input type="checkbox" id="chk-detener">
+        </label>
+
+        <div class="tarjeta-aumento" id="tarjeta-aumento">
+          <label class="interruptor">
+            <span class="titulo-aumento">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"></path><path d="M15 7h6v6"></path></svg>
+              Aumento gradual de tempo
+            </span>
+            <input type="checkbox" id="chk-aumento">
+          </label>
+          <div class="campos-aumento" id="campos-aumento"></div>
+          <div class="fila-unidad">
+            <span>Subir cada</span>
+            <div class="segmentos chico" role="group" aria-label="Unidad del aumento">
+              <button id="unidad-compases">compases</button>
+              <button id="unidad-segundos">segundos</button>
+            </div>
+          </div>
+          <p class="resumen-aumento" id="resumen-aumento"></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Pantalla: apariencia (estilo y paleta) e interruptores del dispositivo -->
+  <section class="pantalla" id="pantalla-ajustes" hidden aria-labelledby="t-ajustes">
+    <div class="marco">
+      <header class="barra">
+        <button class="cuadrado" data-volver aria-label="Volver al metrónomo">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg>
+        </button>
+        <h1 id="t-ajustes">Apariencia</h1>
+        <span class="relleno" aria-hidden="true"></span>
+      </header>
+      <div class="cuerpo">
+        <span class="subtitulo">ESTILO</span>
+        <div class="lista" id="lista-temas"></div>
+        <span class="subtitulo" id="paletas-titulo">PALETA</span>
+        <div class="paletas" id="paletas"></div>
+        <div class="opciones-sistema">
+          <label class="interruptor"><span>Mantener la pantalla encendida</span><input type="checkbox" id="chk-pantalla"></label>
+          <label class="interruptor"><span>Sonar aunque el iPhone esté en silencio</span><input type="checkbox" id="chk-silencio"></label>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Pantalla: detectar el tempo de una canción con el micrófono -->
+  <section class="pantalla" id="pantalla-deteccion" hidden aria-labelledby="t-deteccion">
+    <div class="marco">
+      <header class="barra">
+        <button class="cuadrado" data-volver aria-label="Volver al metrónomo">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg>
+        </button>
+        <h1 id="t-deteccion">Detectar tempo</h1>
+        <span class="relleno" aria-hidden="true"></span>
+      </header>
+
+      <!-- Escuchando -->
+      <div class="det-vista" id="det-escuchando">
+        <div class="det-medio">
+          <div class="det-micro">
+            <span class="onda"></span><span class="onda o2"></span><span class="onda o3"></span>
+            <svg class="det-anillo" viewBox="0 0 160 160" aria-hidden="true">
+              <circle class="det-anillo-fondo" cx="80" cy="80" r="74"></circle>
+              <circle class="det-anillo-avance" id="det-progreso" cx="80" cy="80" r="74"></circle>
+            </svg>
+            <div class="det-circulo">
+              <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5.5 11a6.5 6.5 0 0 0 13 0"></path><path d="M12 17.5V21"></path></svg>
+            </div>
+          </div>
+          <div class="det-textos" aria-live="polite">
+            <span class="det-titulo" id="det-titulo">Escuchando…</span>
+            <span class="det-pista" id="det-pista"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Resultado -->
+      <div class="det-vista" id="det-resultado" hidden>
+        <div class="det-medio">
+          <div class="det-numero" role="status">
+            <span class="det-etiqueta">Tempo detectado</span>
+            <span class="det-bpm" id="det-bpm">128</span>
+            <span class="det-unidad">BPM</span>
+          </div>
+          <span class="det-confianza"><span class="estado" id="det-punto"></span><span id="det-confianza">Confianza alta</span></span>
+          <p class="det-ayuda" id="det-ayuda" hidden>Prueba otra vez con la música más fuerte y cerca del micrófono.</p>
+          <div class="det-opciones">
+            <span class="det-pregunta">¿Se siente a la mitad o al doble?</span>
+            <div class="det-chips" id="det-opciones"></div>
+          </div>
+        </div>
+        <div class="det-acciones">
+          <button class="principal" id="det-aplicar">Aplicar 128 BPM al metrónomo</button>
+          <button class="secundario" id="det-repetir">Escuchar de nuevo</button>
+        </div>
+      </div>
+
+      <!-- Error -->
+      <div class="det-vista" id="det-error" hidden>
+        <div class="det-medio">
+          <div class="det-circulo apagado" aria-hidden="true">
+            <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 9v2a3 3 0 0 0 5.1 2.1"></path><path d="M15 9.3V6a3 3 0 0 0-5.9-.7"></path><path d="M5.5 11a6.5 6.5 0 0 0 10.4 5.2"></path><path d="M18.5 11a6.5 6.5 0 0 1-.7 2.9"></path><path d="M12 17.5V21"></path><path d="M4 4l16 16"></path></svg>
+          </div>
+          <div class="det-textos" role="alert">
+            <span class="det-titulo" id="det-error-titulo"></span>
+            <span class="det-pista" id="det-error-texto"></span>
+          </div>
+        </div>
+        <div class="det-acciones">
+          <button class="principal" id="det-reintentar">Intentar de nuevo</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Hoja: duración de la cuenta regresiva -->
+  <div class="capa" id="hoja-duracion" hidden>
+    <button class="fondo" data-cerrar tabindex="-1" aria-label="Cerrar"></button>
+    <section class="hoja" role="dialog" aria-modal="true" aria-labelledby="t-duracion">
+      <span class="agarre"></span>
+      <div class="hoja-cab"><h2 id="t-duracion">Duración</h2><button class="listo" data-cerrar>Listo</button></div>
+      <div class="ruedas">
+        <div id="rueda-min"></div>
+        <span class="separador" aria-hidden="true">:</span>
+        <div id="rueda-seg"></div>
+      </div>
+      <p class="hoja-desc">Minutos y segundos</p>
+      <div class="grupo-hoja">
+        <span class="subtitulo">COMUNES</span>
+        <div class="atajos" id="atajos-duracion"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Hoja: confirmar eliminar una sesión -->
+  <div class="capa" id="hoja-confirmar" hidden>
+    <button class="fondo" data-cerrar tabindex="-1" aria-label="Cancelar"></button>
+    <section class="hoja" role="alertdialog" aria-modal="true" aria-labelledby="t-confirmar" aria-describedby="confirmar-texto">
+      <span class="agarre"></span>
+      <h2 id="t-confirmar" class="titulo-hoja">¿Eliminar la sesión?</h2>
+      <p class="hoja-desc" id="confirmar-texto"></p>
+      <div class="dos">
+        <button class="secundario" data-cerrar data-foco>Cancelar</button>
+        <button class="secundario peligro" id="confirmar-eliminar">Eliminar</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- Hoja: compás (dos ruedas) -->
+  <div class="capa" id="hoja-compas" hidden>
+    <button class="fondo" data-cerrar tabindex="-1" aria-label="Cerrar"></button>
+    <section class="hoja" role="dialog" aria-modal="true" aria-labelledby="t-compas">
+      <span class="agarre"></span>
+      <div class="hoja-cab"><h2 id="t-compas">Compás</h2><button class="listo" data-cerrar>Listo</button></div>
+      <div class="ruedas">
+        <div id="rueda-num"></div>
+        <span class="separador" aria-hidden="true">/</span>
+        <div id="rueda-den"></div>
+      </div>
+      <p class="hoja-desc" id="compas-desc"></p>
+      <div class="grupo-hoja">
+        <span class="subtitulo">COMUNES</span>
+        <div class="atajos" id="atajos-compas"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Hoja: figura rítmica -->
+  <div class="capa" id="hoja-figura" hidden>
+    <button class="fondo" data-cerrar tabindex="-1" aria-label="Cerrar"></button>
+    <section class="hoja" role="dialog" aria-modal="true" aria-labelledby="t-figura">
+      <span class="agarre"></span>
+      <div class="hoja-cab"><h2 id="t-figura">Figura rítmica</h2><button class="listo" data-cerrar>Listo</button></div>
+      <div class="cuadricula" id="cuadricula-figuras"></div>
+    </section>
+  </div>
+
+  <!-- Hoja: sonido -->
+  <div class="capa" id="hoja-sonido" hidden>
+    <button class="fondo" data-cerrar tabindex="-1" aria-label="Cerrar"></button>
+    <section class="hoja" role="dialog" aria-modal="true" aria-labelledby="t-sonido">
+      <span class="agarre"></span>
+      <div class="hoja-cab"><h2 id="t-sonido">Sonido</h2><button class="listo" data-cerrar>Listo</button></div>
+      <div class="cuadricula" id="cuadricula-sonidos"></div>
+      <label class="volumen">
+        <span>Volumen</span>
+        <input type="range" id="volumen" min="0" max="100" step="1" aria-label="Volumen">
+      </label>
+    </section>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

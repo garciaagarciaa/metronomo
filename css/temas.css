@@ -1,0 +1,113 @@
+/* Colores, sombras y brillos de cada estilo. Todo el diseño usa estas variables, así que cambiar de estilo
+   es cambiar el atributo data-tema de <html> (y data-paleta, para el minimalista táctil).
+
+   Las variables también se pueden usar en cualquier elemento con su propio data-tema: así las muestras de color de
+   la pantalla Apariencia se pintan solas con los colores de cada estilo, sin repetirlos en JavaScript. */
+
+/* ---------- Oscuro táctil (el de inicio) ---------- */
+:root,
+[data-tema="oscuro"] {
+  --bg: #2a2b2e;           /* fondo */
+  --surf: #2e2f33;         /* botones y tarjetas */
+  --text: #efeff1;
+  --muted: #a9abb1;        /* texto secundario */
+  --acc: #f2f2f4;          /* acento: el color que "se enciende" */
+  --acc-text: #18191c;     /* texto sobre el acento */
+  --dot: var(--acc);       /* el punto de la perilla */
+  --off: #3c3d42;          /* piezas apagadas */
+  --knob: linear-gradient(145deg, #36373c, #222326);
+  --raised: 6px 6px 14px rgba(0, 0, 0, 0.55), -6px -6px 14px rgba(255, 255, 255, 0.06);
+  --inset: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+  --danger: #ff8a7e;       /* acciones que borran */
+  --glow-num: none;
+  --glow-dot: none;
+  --glow-beat: 0 0 16px rgba(255, 255, 255, 0.18), var(--raised);
+  --play-shadow: var(--raised);
+  --font-num: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Inter, system-ui, sans-serif;
+}
+
+/* ---------- Minimalista táctil: claro y suave, con paleta a elegir (Salvia por defecto) ---------- */
+[data-tema="tactil"] {
+  --bg: #dce4dd;
+  --surf: #dce4dd;
+  --text: #1c1f24;
+  --muted: #50565f;
+  --acc: #2f6a4c;
+  --acc-text: #ffffff;
+  --off: rgba(0, 0, 0, 0.1);
+  --knob: linear-gradient(145deg, rgba(255, 255, 255, 0.6), rgba(0, 0, 0, 0.06));
+  --raised: 6px 6px 14px rgba(70, 80, 95, 0.25), -6px -6px 14px rgba(255, 255, 255, 0.8);
+  --inset: inset 0 0 0 1px rgba(0, 0, 0, 0.1);
+  --danger: #b93a2e;
+  --glow-num: none;
+  --glow-dot: none;
+  --glow-beat: 0 0 0 2px var(--acc), var(--raised);
+  --play-shadow: var(--raised);
+  --font-num: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Inter, system-ui, sans-serif;
+}
+[data-tema="tactil"][data-paleta="salvia"]  { --bg: #dce4dd; --surf: #dce4dd; --acc: #2f6a4c; }
+[data-tema="tactil"][data-paleta="grafito"] { --bg: #e3e5e9; --surf: #e3e5e9; --acc: #2f343b; }
+[data-tema="tactil"][data-paleta="arena"]   { --bg: #ece3d5; --surf: #ece3d5; --acc: #97521f; }
+[data-tema="tactil"][data-paleta="lavanda"] { --bg: #e2dfee; --surf: #e2dfee; --acc: #53469c; }
+[data-tema="tactil"][data-paleta="oceano"]  { --bg: #dae5ec; --surf: #dae5ec; --acc: #185e7e; }
+
+/* ---------- Claro minimalista: limpio, para mucha luz ---------- */
+[data-tema="claro"] {
+  --bg: #f4f5f7;
+  --surf: #ffffff;
+  --text: #15171b;
+  --muted: #5a5f68;
+  --acc: #2563eb;
+  --acc-text: #ffffff;
+  --off: #e1e4e9;
+  --knob: radial-gradient(circle at 50% 35%, #ffffff, #f1f3f6);
+  --raised: 0 1px 2px rgba(16, 24, 40, 0.06), 0 6px 16px rgba(16, 24, 40, 0.08);
+  --inset: inset 0 0 0 1px #e1e4e9;
+  --danger: #c0352b;
+  --glow-num: none;
+  --glow-dot: none;
+  --glow-beat: 0 0 0 2px var(--acc), var(--raised);
+  --play-shadow: 0 8px 20px rgba(37, 99, 235, 0.3);
+  --font-num: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Inter, system-ui, sans-serif;
+}
+
+/* ---------- Analógico retro: madera, latón y números de imprenta ---------- */
+[data-tema="retro"] {
+  --bg: #2a2119;
+  --surf: #34291e;
+  --text: #f3e7d2;
+  --muted: #c9b697;
+  --acc: #e2a53c;
+  --acc-text: #2a1b06;
+  --off: #4b3c2c;
+  --knob: radial-gradient(circle at 35% 30%, #f3ddae, #c0924a 45%, #6e4c1f 100%);
+  --raised: 6px 6px 14px rgba(0, 0, 0, 0.6), -6px -6px 14px rgba(255, 225, 180, 0.07);
+  --inset: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+  --danger: #ff9a7a;
+  --dot: #3a2410;          /* sobre el latón, el punto oscuro se ve mejor que el dorado */
+  --glow-num: none;
+  --glow-dot: none;
+  --glow-beat: 0 0 16px rgba(226, 165, 60, 0.45), var(--raised);
+  --play-shadow: var(--raised);
+  --font-num: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+}
+
+/* ---------- Neón / escenario: negro profundo y brillo, para lugares oscuros ---------- */
+[data-tema="neon"] {
+  --bg: #07070c;
+  --surf: #0f0f17;
+  --text: #f5f5ff;
+  --muted: #a2a2c0;
+  --acc: #3df5c8;
+  --acc-text: #03140f;
+  --off: #1d1d2a;
+  --knob: radial-gradient(circle at 50% 40%, #17171f, #0a0a10);
+  --raised: 0 0 0 1px rgba(61, 245, 200, 0.22), 0 0 18px rgba(61, 245, 200, 0.1);
+  --inset: inset 0 0 0 1px rgba(255, 255, 255, 0.09);
+  --danger: #ff6b8a;
+  --glow-num: 0 0 22px rgba(61, 245, 200, 0.55);
+  --glow-dot: 0 0 12px rgba(61, 245, 200, 0.9);
+  --glow-beat: 0 0 18px rgba(61, 245, 200, 0.75);
+  --play-shadow: 0 0 28px rgba(61, 245, 200, 0.45);
+  --font-num: ui-rounded, "SF Pro Rounded", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+}
