@@ -1,163 +1,94 @@
-// Los sonidos del metrónomo se generan con Web Audio: nada que descargar y suenan igual en iPhone y Mac.
-// Cada sonido programa su propia onda en el instante `t` del reloj de audio.
+// Los sonidos del metrónomo: samples grabados por Rodolfo (garcíagarcía).
+//
+// Cada sonido tiene tres golpes, uno por nivel: el acento (fuerte), el tiempo normal (suave) y la subdivisión (sub).
+// Los archivos viven en audio/sonidos/<id>-<nivel>.wav y los prepara herramientas/preparar_sonidos.py a partir de
+// los originales de sonidos-originales/. Se descargan solo cuando se elige el sonido (o se escucha su muestra),
+// y se guardan ya decodificados para que tocarlos no cueste nada.
 
-let bufferRuido = null;
-function ruido(ctx) {
-  // Un segundo de ruido blanco que se reutiliza para los golpes (aro, hi-hat, ataque de la madera).
-  if (!bufferRuido || bufferRuido.sampleRate !== ctx.sampleRate) {
-    bufferRuido = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
-    const d = bufferRuido.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  }
-  return bufferRuido;
-}
-
-// Sube el volumen casi de golpe y lo deja caer. Las rampas exponenciales no pueden partir de 0, por eso 0.0001.
-function envolvente(gain, t, pico, ataque, caida) {
-  gain.gain.setValueAtTime(0.0001, t);
-  gain.gain.exponentialRampToValueAtTime(pico, t + ataque);
-  gain.gain.exponentialRampToValueAtTime(0.0001, t + ataque + caida);
-}
-
-// Un tono (opcionalmente con la frecuencia deslizándose de `f` a `fFinal`).
-function tono(ctx, destino, t, { tipo = 'sine', f, fFinal, pico, ataque = 0.001, caida }) {
-  const osc = ctx.createOscillator();
-  const g = ctx.createGain();
-  osc.type = tipo;
-  osc.frequency.setValueAtTime(f, t);
-  if (fFinal) osc.frequency.exponentialRampToValueAtTime(fFinal, t + ataque + caida);
-  envolvente(g, t, pico, ataque, caida);
-  osc.connect(g).connect(destino);
-  osc.start(t);
-  osc.stop(t + ataque + caida + 0.02);
-}
-
-// Un golpe de ruido filtrado.
-function golpe(ctx, destino, t, { filtro = 'bandpass', f, q = 1, pico, caida }) {
-  const fuente = ctx.createBufferSource();
-  const fl = ctx.createBiquadFilter();
-  const g = ctx.createGain();
-  fuente.buffer = ruido(ctx);
-  fl.type = filtro;
-  fl.frequency.value = f;
-  fl.Q.value = q;
-  envolvente(g, t, pico, 0.001, caida);
-  fuente.connect(fl).connect(g).connect(destino);
-  fuente.start(t);
-  fuente.stop(t + caida + 0.03);
-}
-
-// `a` indica si es acento (suena más agudo para distinguirse).
+// El orden de esta lista es el orden del carrusel.
 export const SONIDOS = {
-  clic: {
-    nombre: 'Clic', desc: 'Digital seco',
-    hacer: (c, d, t, a) => tono(c, d, t, { tipo: 'square', f: a ? 2400 : 1800, pico: 0.35, caida: 0.012 }),
-  },
-  madera: {
-    nombre: 'Madera', desc: 'Wood block',
-    hacer: (c, d, t, a) => {
-      tono(c, d, t, { f: a ? 1100 : 800, fFinal: a ? 900 : 650, pico: 1, caida: 0.07 });
-      golpe(c, d, t, { f: 2200, q: 2, pico: 0.25, caida: 0.015 });
-    },
-  },
-  clave: {
-    nombre: 'Clave', desc: 'Brillante',
-    hacer: (c, d, t, a) => {
-      tono(c, d, t, { f: a ? 2800 : 2300, pico: 0.9, caida: 0.09 });
-      tono(c, d, t, { f: a ? 4200 : 3450, pico: 0.3, caida: 0.05 });
-    },
-  },
-  cencerro: {
-    nombre: 'Cencerro', desc: 'Metálico',
-    hacer: (c, d, t, a) => {
-      const filtro = c.createBiquadFilter();
-      filtro.type = 'bandpass';
-      filtro.frequency.value = 900;
-      filtro.Q.value = 1.2;
-      filtro.connect(d);
-      const k = a ? 1.12 : 1;
-      tono(c, filtro, t, { tipo: 'square', f: 560 * k, pico: 0.5, caida: 0.26 });
-      tono(c, filtro, t, { tipo: 'square', f: 845 * k, pico: 0.5, caida: 0.26 });
-    },
-  },
-  aro: {
-    nombre: 'Aro', desc: 'Rim de tarola',
-    hacer: (c, d, t, a) => {
-      golpe(c, d, t, { f: a ? 2100 : 1800, q: 1, pico: 0.8, caida: 0.08 });
-      tono(c, d, t, { tipo: 'triangle', f: a ? 380 : 330, pico: 0.6, caida: 0.07 });
-    },
-  },
-  hihat: {
-    nombre: 'Hi-hat', desc: 'Cerrado',
-    hacer: (c, d, t, a) => golpe(c, d, t, { filtro: 'highpass', f: a ? 8000 : 7000, pico: 0.6, caida: a ? 0.06 : 0.04 }),
-  },
-  bombo: {
-    nombre: 'Bombo', desc: 'Grave',
-    hacer: (c, d, t, a) => tono(c, d, t, { f: a ? 180 : 150, fFinal: 45, pico: 1.2, caida: 0.22 }),
-  },
-  beep: {
-    nombre: 'Beep', desc: 'Electrónico',
-    hacer: (c, d, t, a) => tono(c, d, t, { f: a ? 1320 : 880, pico: 0.6, ataque: 0.004, caida: 0.07 }),
-  },
-  // La voz es especial: no se sintetiza, usa grabaciones (ver más abajo). Aquí solo está para el menú.
-  voz: { nombre: 'Voz', desc: 'Cuenta 1, 2, 3…', hacer: null },
+  clave: { nombre: 'Clave', familia: 'Madera' },
+  jamblock: { nombre: 'Jam block', familia: 'Madera' },
+  castanuelas: { nombre: 'Castañuelas', familia: 'Madera' },
+  cucharas: { nombre: 'Cucharas de madera', familia: 'Madera' },
+  bongo: { nombre: 'Bongo', familia: 'Parche' },
+  technotom1: { nombre: 'Techno Tom 1', familia: 'Parche' },
+  technotom2: { nombre: 'Techno Tom 2', familia: 'Parche' },
+  olla: { nombre: 'Olla', familia: 'Metal' },
+  hihat1: { nombre: 'Hi-hat 1', familia: 'Platillo' },
+  hihat2: { nombre: 'Hi-hat 2', familia: 'Platillo' },
+  hihat3: { nombre: 'Hi-hat 3', familia: 'Platillo' },
+  videojuego1: { nombre: 'Hi-hat videojuego 1', familia: 'Digital' },
+  videojuego2: { nombre: 'Hi-hat videojuego 2', familia: 'Digital' },
 };
+export const IDS_SONIDOS = Object.keys(SONIDOS);
+export const FAMILIAS = [...new Set(Object.values(SONIDOS).map((s) => s.familia))];
+export const SONIDO_INICIAL = 'clave';
 
-// Qué tan fuerte suena cada nivel: el acento fuerte, el suave, y las subdivisiones (lo más bajito).
-export const NIVELES = {
-  fuerte: { acento: true, fuerza: 1 },
-  suave: { acento: false, fuerza: 0.6 },
-  sub: { acento: false, fuerza: 0.35 },
-};
+// Sonidos de versiones anteriores de la app → el más parecido de los nuevos.
+const EQUIVALENTES = { madera: 'jamblock', clave: 'clave', hihat: 'hihat1' };
+export function sonidoValido(id) {
+  if (SONIDOS[id]) return id;
+  return EQUIVALENTES[id] ?? SONIDO_INICIAL;
+}
 
-// ---------- La voz: "uno, dos, tres…" ----------
-// Son 16 grabaciones (una por tiempo posible del compás). Se descargan una vez y se guardan decodificadas.
-const NUM_VOCES = 16;
-const vocesPorContexto = new WeakMap();
+// Volumen de cada nivel. Los golpes fuerte y suave ya traen su diferencia natural de las grabaciones;
+// la subdivisión se baja ~8 dB para que el pulso principal no se pierda entre tantos golpes.
+export const NIVELES = { fuerte: 1, suave: 1, sub: 0.4 };
+const NOMBRES_NIVEL = Object.keys(NIVELES);
 
-export async function cargarVoz(ctx) {
-  if (vocesPorContexto.has(ctx)) return vocesPorContexto.get(ctx);
-  const promesa = Promise.all(Array.from({ length: NUM_VOCES }, async (_, i) => {
-    const url = new URL(`../audio/voz/${i + 1}.wav`, import.meta.url);
-    const respuesta = await fetch(url);
-    return ctx.decodeAudioData(await respuesta.arrayBuffer());
-  }));
-  vocesPorContexto.set(ctx, promesa);
+// Por cada contexto de audio: id → promesa de carga, y luego { fuerte, suave, sub } ya decodificados.
+const cargados = new WeakMap();
+
+function delContexto(ctx) {
+  if (!cargados.has(ctx)) cargados.set(ctx, new Map());
+  return cargados.get(ctx);
+}
+
+export async function cargarSonido(ctx, id) {
+  id = sonidoValido(id);
+  const mapa = delContexto(ctx);
+  const previo = mapa.get(id);
+  if (previo) return previo;
+  const promesa = (async () => {
+    const golpes = {};
+    await Promise.all(NOMBRES_NIVEL.map(async (nivel) => {
+      const respuesta = await fetch(new URL(`../audio/sonidos/${id}-${nivel}.wav`, import.meta.url));
+      if (!respuesta.ok) throw new Error(`No se encontró ${id}-${nivel}.wav`);
+      golpes[nivel] = await ctx.decodeAudioData(await respuesta.arrayBuffer());
+    }));
+    return golpes;
+  })();
+  mapa.set(id, promesa);
   try {
-    const voces = await promesa;
-    vocesPorContexto.set(ctx, voces);
-    return voces;
+    const golpes = await promesa;
+    mapa.set(id, golpes);
+    return golpes;
   } catch (error) {
-    vocesPorContexto.delete(ctx);     // si falló la descarga, se podrá reintentar
+    mapa.delete(id);          // si falló la descarga, se podrá reintentar
     throw error;
   }
 }
 
-function sonarVoz(ctx, destino, t, nivel, indice) {
-  const voces = vocesPorContexto.get(ctx);
-  if (!Array.isArray(voces)) return;   // todavía no termina de cargar: ese tiempo queda en silencio
-  const g = ctx.createGain();
-  g.gain.value = nivel === 'fuerte' ? 1 : 0.65;
-  g.connect(destino);
-  const fuente = ctx.createBufferSource();
-  fuente.buffer = voces[indice % NUM_VOCES];
-  fuente.connect(g);
-  fuente.start(t);
+// ¿Ya está listo para sonar (sin esperar)?
+export function sonidoListo(ctx, id) {
+  const g = cargados.get(ctx)?.get(sonidoValido(id));
+  return Boolean(g) && !(g instanceof Promise);
 }
 
-// Programa un sonido en el instante `t` del reloj de audio.
-// `indice` es el número de tiempo dentro del compás (0 = el primero); lo usa la voz para decir "uno", "dos"…
-export function sonar(id, ctx, destino, t, nivel = 'fuerte', indice = 0) {
-  if (id === 'voz') {
-    // La voz dice el número en cada tiempo. Las subdivisiones se marcan con un clic suave, para no hablar de más.
-    if (nivel === 'sub') sonar('clic', ctx, destino, t, 'sub');
-    else sonarVoz(ctx, destino, t, nivel, indice);
+// Programa un golpe en el instante `t` del reloj de audio. Si el sonido aún no termina de cargar, ese golpe
+// queda en silencio (y se pide la carga, por si nadie la había pedido).
+export function sonar(id, ctx, destino, t, nivel = 'fuerte') {
+  const golpes = cargados.get(ctx)?.get(sonidoValido(id));
+  if (!golpes || golpes instanceof Promise) {
+    if (!golpes) cargarSonido(ctx, id).catch((e) => console.error('No se pudo cargar el sonido', e));
     return;
   }
-  const sonido = SONIDOS[id] ?? SONIDOS.madera;
-  const { acento, fuerza } = NIVELES[nivel];
   const g = ctx.createGain();
-  g.gain.value = fuerza;
+  g.gain.value = NIVELES[nivel] ?? 1;
   g.connect(destino);
-  sonido.hacer(ctx, g, t, acento);
+  const fuente = ctx.createBufferSource();
+  fuente.buffer = golpes[nivel] ?? golpes.suave;
+  fuente.connect(g);
+  fuente.start(t);
 }

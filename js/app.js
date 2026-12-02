@@ -1,7 +1,7 @@
 // Conecta la pantalla con el motor y con los datos guardados.
 
 import { Motor, PATRONES } from './motor.js';
-import { SONIDOS } from './sonidos.js';
+import { SONIDOS, IDS_SONIDOS, FAMILIAS } from './sonidos.js';
 import { FIGURAS, ORDEN_FIGURAS, figuraSvg } from './figuras.js';
 import { Rueda } from './ruedas.js';
 import { abrirHoja, hojaAbierta } from './hojas.js';
@@ -30,7 +30,7 @@ function cargarEnMotor() {
   motor.volumen = p.volumen;
   motor.patron = PATRONES[p.figura] ?? PATRONES.negras;
   motor.aumento = p.aumento;
-  motor.prepararSonido();                   // la voz necesita cargar sus grabaciones
+  motor.prepararSonido();                   // descarga los golpes del sonido de esta sesión
 }
 
 // ---------- Tempo ----------
@@ -406,43 +406,88 @@ function iniciarHojaFigura() {
   });
 }
 
-// --- Sonido: cuadrícula con muestra (▶), elección y volumen ---
-const ICONO_PLAY = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.2-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"></path></svg>';
-const ICONO_ONDA = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 12h2"></path><path d="M8 8v8"></path><path d="M12 5v14"></path><path d="M16 8v8"></path><path d="M20 11v2"></path></svg>';
+// --- Sonido: carrusel (tocar o deslizar para elegir), atajos por familia y volumen ---
+const ICONO_PLAY = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.2-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"></path></svg>';
+const ICONO_ONDA = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 12h2"></path><path d="M8 8v8"></path><path d="M12 5v14"></path><path d="M16 8v8"></path><path d="M20 11v2"></path></svg>';
+const PASO_TARJETA = 132;          // distancia entre tarjetas vecinas, en píxeles
+let arrastroSonido = false;        // para que soltar un deslizamiento no cuente además como toque
+
+const indiceSonido = () => IDS_SONIDOS.indexOf(estado.params().sonido);
 
 function pintarHojaSonido() {
-  const actual = estado.params().sonido;
-  for (const f of $('#cuadricula-sonidos').children) f.firstElementChild.setAttribute('aria-pressed', String(f.dataset.id === actual));
+  const i = indiceSonido();
+  [...$('#carrusel').children].forEach((tarjeta, k) => {
+    const lado = k - i;
+    const d = Math.abs(lado);
+    tarjeta.style.setProperty('--lado', lado);
+    tarjeta.style.setProperty('--escala', d === 0 ? 1 : d === 1 ? 0.82 : 0.68);
+    tarjeta.style.opacity = d === 0 ? 1 : d === 1 ? 0.75 : d === 2 ? 0.35 : 0;
+    tarjeta.style.zIndex = 10 - Math.min(d, 9);
+    tarjeta.style.visibility = d > 2 ? 'hidden' : 'visible';
+    tarjeta.setAttribute('aria-pressed', String(d === 0));
+    const { nombre } = SONIDOS[IDS_SONIDOS[k]];
+    tarjeta.setAttribute('aria-label', d === 0 ? `${nombre}, elegido. Toca para escucharlo` : `Elegir ${nombre}`);
+  });
+  $('#son-posicion').textContent = `${i + 1} de ${IDS_SONIDOS.length}`;
+  $('#son-antes').disabled = i === 0;
+  $('#son-despues').disabled = i === IDS_SONIDOS.length - 1;
+  const familia = SONIDOS[IDS_SONIDOS[i]].familia;
+  for (const b of $('#familias').children) b.setAttribute('aria-pressed', String(b.textContent === familia));
   $('#volumen').value = Math.round(estado.params().volumen * 100);
 }
 
+function elegirSonido(k) {
+  const id = IDS_SONIDOS[Math.min(IDS_SONIDOS.length - 1, Math.max(0, k))];
+  if (id === estado.params().sonido) return;
+  estado.cambiar({ sonido: id });
+  motor.sonido = id;
+  motor.prepararSonido();      // descarga sus golpes
+  pintarHojaSonido();
+  pintarRapidos();
+}
+
 function iniciarHojaSonido() {
-  for (const [id, sonido] of Object.entries(SONIDOS)) {
-    const celda = document.createElement('div');
-    celda.dataset.id = id;
-    celda.style.position = 'relative';
-    const elegir = document.createElement('button');
-    elegir.className = 'ficha ficha-sonido';
-    elegir.style.width = '100%';
-    elegir.innerHTML = `<span class="nombre">${sonido.nombre}</span><span class="desc">${sonido.desc}</span>`;
-    elegir.addEventListener('click', () => {
-      estado.cambiar({ sonido: id });
-      motor.sonido = id;
-      motor.prepararSonido();      // la voz necesita cargar sus grabaciones
-      pintarHojaSonido();
-      pintarRapidos();
-    });
-    const oir = document.createElement('button');
-    oir.className = 'oir';
-    oir.innerHTML = ICONO_PLAY;
-    oir.setAttribute('aria-label', `Escuchar ${sonido.nombre}`);
-    oir.addEventListener('click', async () => {
-      oir.innerHTML = ICONO_ONDA;
-      setTimeout(() => { oir.innerHTML = ICONO_PLAY; }, 700);
+  const carrusel = $('#carrusel');
+  IDS_SONIDOS.forEach((id, k) => {
+    const sonido = SONIDOS[id];
+    const tarjeta = document.createElement('button');
+    tarjeta.className = 'tarjeta-sonido';
+    tarjeta.dataset.id = id;
+    tarjeta.innerHTML = `<span class="oir">${ICONO_PLAY}</span><span class="nombre">${sonido.nombre}</span><span class="desc">${sonido.familia}</span>`;
+    // Tocar una tarjeta de al lado la elige; tocar la del centro (o el ▶ de cualquiera) la hace sonar.
+    tarjeta.addEventListener('click', async (e) => {
+      if (arrastroSonido) return;
+      const oir = e.target.closest('.oir');
+      if (!oir && id !== estado.params().sonido) { elegirSonido(k); return; }
+      const icono = tarjeta.querySelector('.oir');
+      icono.innerHTML = ICONO_ONDA;
+      setTimeout(() => { icono.innerHTML = ICONO_PLAY; }, 500);
       try { await motor.muestra(id); } catch (error) { console.error('No se pudo reproducir la muestra', error); }
     });
-    celda.append(elegir, oir);
-    $('#cuadricula-sonidos').append(celda);
+    carrusel.append(tarjeta);
+  });
+
+  // Deslizar con el dedo (o el mouse): cada ancho de tarjeta recorrido avanza un sonido.
+  let desde = null;
+  carrusel.addEventListener('pointerdown', (e) => { desde = { x: e.clientX, i: indiceSonido() }; arrastroSonido = false; });
+  window.addEventListener('pointermove', (e) => {
+    if (!desde) return;
+    const dx = e.clientX - desde.x;
+    if (Math.abs(dx) > 12) arrastroSonido = true;
+    if (arrastroSonido) elegirSonido(desde.i - Math.round(dx / (PASO_TARJETA * 0.7)));
+  });
+  const soltar = () => { desde = null; };
+  window.addEventListener('pointerup', soltar);
+  window.addEventListener('pointercancel', soltar);
+
+  $('#son-antes').addEventListener('click', () => elegirSonido(indiceSonido() - 1));
+  $('#son-despues').addEventListener('click', () => elegirSonido(indiceSonido() + 1));
+  for (const familia of FAMILIAS) {
+    const b = document.createElement('button');
+    b.className = 'atajo';
+    b.textContent = familia;
+    b.addEventListener('click', () => elegirSonido(IDS_SONIDOS.findIndex((id) => SONIDOS[id].familia === familia)));
+    $('#familias').append(b);
   }
   $('#volumen').addEventListener('input', (e) => {
     const v = Number(e.target.value) / 100;
@@ -587,7 +632,7 @@ function pintarRapidos() {
   const figura = FIGURAS[p.figura] ?? FIGURAS.negras;
   $('#figura-valor').innerHTML = figuraSvg(p.figura);
   $('#figura-nombre').textContent = figura.nombre;
-  $('#sonido-nombre').textContent = (SONIDOS[p.sonido] ?? SONIDOS.madera).nombre;
+  $('#sonido-nombre').textContent = SONIDOS[p.sonido].nombre;
   $('#sesion-nombre').textContent = estado.sesionActiva().nombre;
 }
 

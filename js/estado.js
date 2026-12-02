@@ -4,6 +4,8 @@
 // Hay una sesión "global" que siempre existe y siempre es con la que se abre la app (guarda lo último que
 // usaste ahí), y las "sesiones de práctica" que el usuario crea. Cada sesión recuerda todos sus parámetros.
 
+import { SONIDO_INICIAL, sonidoValido } from './sonidos.js';
+
 const CLAVE = 'metronomo.v1';
 
 // Lo que recuerda cada sesión.
@@ -13,7 +15,7 @@ const PARAMS_INICIALES = {
   den: 4,                 // unidad del compás
   acentos: [2, 1, 1, 1],  // por tiempo: 2 = fuerte, 1 = suave, 0 = silencio
   figura: 'negras',
-  sonido: 'madera',
+  sonido: SONIDO_INICIAL,
   volumen: 0.8,
   // Reloj: cuenta regresiva (de `duracion` segundos) o cronómetro; `detener` = parar el metrónomo al llegar a 0.
   tiempo: { modo: 'crono', duracion: 600, detener: true },
@@ -37,7 +39,8 @@ function completarParams(p = {}) {
   a.meta = entre(Number(a.meta), 30, 300, ini.aumento.meta);
   a.sube = entre(Number(a.sube), 0.1, 100, ini.aumento.sube);
   a.cada = entre(Number(a.cada), 1, 999, ini.aumento.cada);
-  return { ...PARAMS_INICIALES, ...p, acentos: [...(p.acentos ?? PARAMS_INICIALES.acentos)], tiempo: t, aumento: a };
+  const sonido = sonidoValido(p.sonido ?? ini.sonido);     // sonidos de versiones anteriores pasan al más parecido
+  return { ...PARAMS_INICIALES, ...p, sonido, acentos: [...(p.acentos ?? PARAMS_INICIALES.acentos)], tiempo: t, aumento: a };
 }
 const copiarParams = completarParams;
 

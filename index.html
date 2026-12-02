@@ -83,7 +83,7 @@
         <button id="btn-sonido" aria-label="Sonido" aria-haspopup="dialog">
           <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M3 12h2"></path><path d="M7 8v8"></path><path d="M11 4v16"></path><path d="M15 7v10"></path><path d="M19 10v4"></path></svg>
         </button>
-        <span id="sonido-nombre">Madera</span>
+        <span id="sonido-nombre">Clave</span>
       </div>
       <div class="rapido">
         <button id="tap" aria-label="Tap tempo">Tap</button>
@@ -406,7 +406,13 @@
     <section class="hoja" role="dialog" aria-modal="true" aria-labelledby="t-sonido">
       <span class="agarre"></span>
       <div class="hoja-cab"><h2 id="t-sonido">Sonido</h2><button class="listo" data-cerrar>Listo</button></div>
-      <div class="cuadricula" id="cuadricula-sonidos"></div>
+      <div class="carrusel" id="carrusel" role="group" aria-label="Sonidos"></div>
+      <div class="carrusel-control">
+        <button class="flecha" id="son-antes" aria-label="Sonido anterior"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M11 4 6 9l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg></button>
+        <span class="posicion" id="son-posicion" aria-live="polite"></span>
+        <button class="flecha" id="son-despues" aria-label="Sonido siguiente"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="m7 4 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg></button>
+      </div>
+      <div class="familias" id="familias"></div>
       <label class="volumen">
         <span>Volumen</span>
         <input type="range" id="volumen" min="0" max="100" step="1" aria-label="Volumen">

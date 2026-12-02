@@ -13,7 +13,7 @@
 //     llegara solo cada segundo, los clics ya estarían puestos en su lugar exacto.
 // Si aun así se atrasara, se saltan tiempos ENTEROS (manteniendo el pulso) en vez de reiniciar la cuenta.
 
-import { sonar, cargarVoz } from './sonidos.js';
+import { sonar, cargarSonido, SONIDO_INICIAL } from './sonidos.js';
 import { redondear } from './utilidades.js';
 
 const REVISAR_MS = 25;      // cada cuánto late el latido
@@ -56,7 +56,7 @@ export class Motor {
     this.bpm = 100;
     this.acentos = [2, 1, 1, 1];     // por tiempo: 2 fuerte, 1 suave, 0 silencio
     this.patron = PATRONES.negras;
-    this.sonido = 'madera';
+    this.sonido = SONIDO_INICIAL;
     this._volumen = 0.8;
     this.den = 4;                    // unidad del compás (2 = blanca, 4 = negra, 8 = corchea, 16 = semicorchea)
     this.alFinalDeCompas = null;     // aviso al terminar cada compás
@@ -176,10 +176,10 @@ export class Motor {
     if (this.sonando) this._avisarAudio(this.ctx.state === 'running');
   }
 
-  // Si el sonido elegido necesita grabaciones (la voz), se cargan antes de usarlo.
+  // Los golpes del sonido elegido se descargan (una sola vez) antes de usarlo.
   async prepararSonido() {
-    if (this.sonido === 'voz' && this.ctx && !this.sinAudio) {
-      try { await cargarVoz(this.ctx); } catch (error) { console.error('No se pudo cargar la voz', error); }
+    if (this.ctx && !this.sinAudio) {
+      try { await cargarSonido(this.ctx, this.sonido); } catch (error) { console.error('No se pudo cargar el sonido', error); }
     }
   }
 
@@ -281,14 +281,14 @@ export class Motor {
 
   _tocar(t, nivel, indice = 0) {
     if (this.registro) this.registro.push({ t, nivel });
-    if (!this.sinAudio) sonar(this.sonido, this.ctx, this.maestro, t, nivel, indice);
+    if (!this.sinAudio) sonar(this.sonido, this.ctx, this.maestro, t, nivel);
   }
 
   // Sonido de muestra (para escucharlo antes de elegirlo, etapa 2).
   async muestra(id) {
     await this._prepararAudio();
-    if (id === 'voz') await cargarVoz(this.ctx);
-    sonar(id, this.ctx, this.maestro, this.ctx.currentTime + 0.02, 'fuerte', 0);
+    await cargarSonido(this.ctx, id);
+    sonar(id, this.ctx, this.maestro, this.ctx.currentTime + 0.02, 'fuerte');
   }
 
   // Lo consulta la pantalla en cada cuadro: ¿qué tiempo está "destellando" ahora? (-1 = ninguno)
